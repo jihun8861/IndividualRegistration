@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>기록물 개별등록 - 문서 뷰어</title>
+    <link rel="stylesheet" href="scan.css" />
+  </head>
+
+  <body>
+    <div class="header-bar">
+      <h1>📄 기록물 개별등록</h1>
+      <button
+        class="header-btn"
+        onclick="document.getElementById('fileInput').click()"
+      >
+        이미지 불러오기
+      </button>
+      <button
+        class="header-btn"
+        onclick="document.getElementById('folderInput').click()"
+      >
+        폴더 불러오기
+      </button>
+
+      <input
+        type="file"
+        id="fileInput"
+        class="file-input"
+        accept="image/*"
+        multiple
+        onchange="handleFileSelect(event)"
+      />
+
+      <input
+        type="file"
+        id="folderInput"
+        class="file-input"
+        accept="image/*"
+        multiple
+        webkitdirectory
+        onchange="handleFolderSelect(event)"
+      />
+
+      <button class="header-btn" onclick="undo()" title="Ctrl+Z">
+        실행취소(Ctrl + Z)
+      </button>
+      <button class="header-btn" onclick="redo()" title="Ctrl+Y">
+        다시 실행(Ctrl + Y)
+      </button>
+      <button class="header-btn" onclick="resetImage()">원본으로 복원</button>
+      <button class="header-btn" onclick="enableNoiseRemoval()">
+        노이즈 제거
+      </button>
+      <button class="header-btn" onclick="resetImage()">위치선택 저장</button>
+      <button class="header-btn" onclick="resetImage()">서버 저장</button>
+      <div class="angle-display">각도: <span id="angle-value">0°</span></div>
+    </div>
+
+    <div class="main-content">
+      <div class="thumbnail-panel" id="thumbnailPanel">
+        <div class="resize-handle" id="resizeHandle"></div>
+        <div class="thumbnail-header">
+          <h3>이미지 목록</h3>
+          <button
+            class="collapse-btn"
+            onclick="toggleThumbnailPanel()"
+            title="패널 접기/펼치기"
+          >
+            ◀
+          </button>
+        </div>
+        <div class="thumbnail-list" id="thumbnailList">
+          <div class="no-images" id="noImagesMessage">이미지가 없습니다</div>
+        </div>
+      </div>
+
+      <template id="thumbnailTemplate">
+        <div class="thumbnail-wrapper">
+          <div class="thumbnail-index"></div>
+          <div class="thumbnail-item">
+            <img class="thumbnail-image" alt="" />
+            <div class="thumbnail-overlay">
+              <button class="thumbnail-delete" title="이미지 삭제">×</button>
+            </div>
+            <div class="thumbnail-info">
+              <div class="thumbnail-name"></div>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <div class="image-viewer" id="imageViewer">
+        <div class="image-container" id="imageContainer"></div>
+        <div class="grid-overlay" id="gridOverlay"></div>
+
+        <div class="zoom-controls">
+          <button class="zoom-btn" onclick="zoomIn()" title="확대">+</button>
+          <button class="zoom-btn" onclick="zoomOut()" title="축소">−</button>
+        </div>
+      </div>
+
+      <div id="selectionBox"></div>
+      <!-- 공중 복사본 -->
+      <img
+        id="floatingClone"
+        style="display: none; position: absolute; pointer-events: none"
+      />
+
+      <div class="right-panel">
+        <div class="form-section">
+          <h3>기록물건 등록</h3>
+          <div class="form-group">
+            <label>제목 *</label>
+            <input type="text" placeholder="제목을 입력해주세요" />
+          </div>
+          <div class="form-group">
+            <label>문서구분 *</label>
+            <input type="text" placeholder="문서구분을 입력해주세요" />
+          </div>
+
+          <div class="form-group">
+            <label>생산일자 *</label>
+            <input type="text" placeholder="yyyymmdd" />
+          </div>
+          <div class="form-group">
+            <label>페이지</label>
+            <input type="text" placeholder="페이지를 입력해주세요" />
+          </div>
+          <div class="form-group">
+            <label>구기록물문서번호 *</label>
+            <input type="text" placeholder="구기록물 번호번호를 입력해주세요" />
+          </div>
+          <div class="form-group">
+            <label>시헹일자</label>
+            <input type="text" placeholder="yyyymmdd" />
+          </div>
+          <div class="form-group">
+            <label>결재권자 직급 *</label>
+            <input type="text" placeholder="결재권자 직급을 입력해주세요" />
+          </div>
+          <div class="form-group">
+            <label>담당자 *</label>
+            <input type="text" placeholder="담당자를 입력해주세요" />
+          </div>
+          <div class="form-group">
+            <label>수발신자 *</label>
+            <input type="text" placeholder="수발신자를 입력해주세요" />
+          </div>
+
+          <div class="form-section">
+            <h3>공개 여부</h3>
+            <div class="form-group">
+              <label
+                >공개구분 *
+                <span style="color: red">(비공개 시 선택 필수)</span></label
+              >
+              <select id="securityType" onchange="handleSecurityTypeChange()">
+                <option value="공개">공개</option>
+                <option value="비공개">비공개</option>
+                <option value="부분공개">부분공개</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label id="gradeLabel">비공개 등급</label>
+              <div class="checkbox-group" id="gradeCheckboxes">
+                <label class="checkbox-item">
+                  <input type="checkbox" name="grade" value="1" disabled /><span
+                    >1</span
+                  >
+                </label>
+                <label class="checkbox-item">
+                  <input type="checkbox" name="grade" value="2" disabled /><span
+                    >2</span
+                  >
+                </label>
+                <label class="checkbox-item">
+                  <input type="checkbox" name="grade" value="3" disabled /><span
+                    >3</span
+                  >
+                </label>
+                <label class="checkbox-item">
+                  <input type="checkbox" name="grade" value="4" disabled /><span
+                    >4</span
+                  >
+                </label>
+                <label class="checkbox-item">
+                  <input type="checkbox" name="grade" value="5" disabled /><span
+                    >5</span
+                  >
+                </label>
+                <label class="checkbox-item">
+                  <input type="checkbox" name="grade" value="6" disabled /><span
+                    >6</span
+                  >
+                </label>
+                <label class="checkbox-item">
+                  <input type="checkbox" name="grade" value="7" disabled /><span
+                    >7</span
+                  >
+                </label>
+                <label class="checkbox-item">
+                  <input type="checkbox" name="grade" value="8" disabled /><span
+                    >8</span
+                  >
+                </label>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>시작 페이지</label>
+              <input type="text" placeholder="시작페이지를 입력해주세요" />
+            </div>
+            <div class="form-group">
+              <label>종료 페이지</label>
+              <input type="text" placeholder="종료 페이지를 입력해주세요" />
+            </div>
+            <div class="form-group">
+              <label for="fileUpload">첨부파일</label>
+              <input type="file" id="fileUpload" name="fileUpload" />
+            </div>
+
+            <div class="form-section">
+              <button class="submit-btn" onclick="validateAndSubmit()">
+                등록하기
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="Scan.js"></script>
+  </body>
+</html>
